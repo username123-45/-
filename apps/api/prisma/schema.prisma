@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum QueueStatus {
+  WAITING
+  SOON
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum ConsultationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum MediaMode {
+  VIDEO
+  AUDIO_ONLY
+  CHAT_ONLY
+}
+
+enum NotificationType {
+  APPOINTMENT
+  CONSULTATION
+  SYSTEM
+  QUEUE
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(PATIENT)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  patientProfile PatientProfile?
+  doctorProfile  DoctorProfile?
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  chatMessages   ChatMessage[]
+  refreshTokens  RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Specialty {
+  id     String @id @default(uuid())
+  name   String @unique
+  slug   String @unique
+  doctors DoctorProfile[]
+
+  @@map("specialties")
+}
+
+model PatientProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  firstName   String   @map("first_name")
+  lastName    String   @map("last_name")
+  dateOfBirth DateTime @map("date_of_birth")
+  phone       String?
+  address     String?
+  snils       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+  documents    UploadedDocument[]
+
+  @@map("patient_profiles")
+}
+
+model DoctorProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique @map("user_id")
+  specialtyId   String   @map("specialty_id")
+  firstName     String   @map("first_name")
+  lastName      String   @map("last_name")
+  licenseNumber String   @map("license_number")
+  bio           String?
+  isOnline      Boolean  @default(false) @map("is_online")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  specialty    Specialty     @relation(fields: [specialtyId], references: [id])
+  appointments Appointment[]
+
+  @@map("doctor_profiles")
+}
+
+model Appointment {
+  id            String            @id @default(uuid())
+  patientId     String            @map("patient_id")
+  doctorId      String            @map("doctor_id")
+  scheduledAt   DateTime          @map("scheduled_at")
+  status        AppointmentStatus @default(SCHEDULED)
+  queueStatus   QueueStatus       @default(WAITING) @map("queue_status")
+  queuePosition Int?              @map("queue_position")
+  complaint     String?
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  patient      PatientProfile @relation(fields: [patientId], references: [id])
+  doctor       DoctorProfile  @relation(fields: [doctorId], references: [id])
+  consultation Consultation?
+
+  @@index([patientId])
+  @@index([doctorId])
+  @@index([scheduledAt])
+  @@map("appointments")
+}
+
+model Consultation {
+  id              String             @id @default(uuid())
+  appointmentId   String             @unique @map("appointment_id")
+  status          ConsultationStatus @default(PENDING)
+  startedAt       DateTime?          @map("started_at")
+  endedAt         DateTime?          @map("ended_at")
+  durationMinutes Int?               @map("duration_minutes")
+  mediaMode       MediaMode          @default(VIDEO) @map("media_mode")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  appointment Appointment        @relation(fields: [appointmentId], references: [id])
+  medicalRecord MedicalRecord?
+  chatMessages  ChatMessage[]
+  documents     UploadedDocument[]
+
+  @@map("consultations")
+}
+
+model MedicalRecord {
+  id              String   @id @default(uuid())
+  consultationId  String   @unique @map("consultation_id")
+  complaints      String?
+  anamnesis       String?
+  diagnosis       String?
+  quickTags       Json     @default("[]") @map("quick_tags")
+  conclusion      String?
+  pdfUrl          String?  @map("pdf_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@map("medical_records")
+}
+
+model UploadedDocument {
+  id              String   @id @default(uuid())
+  patientId       String   @map("patient_id")
+  consultationId  String?  @map("consultation_id")
+  fileName        String   @map("file_name")
+  mimeType        String   @map("mime_type")
+  s3Key           String   @map("s3_key")
+  fileSize        Int      @map("file_size")
+  uploadedAt      DateTime @default(now()) @map("uploaded_at")
+
+  patient      PatientProfile @relation(fields: [patientId], references: [id])
+  consultation Consultation?  @relation(fields: [consultationId], references: [id])
+
+  @@index([patientId])
+  @@map("uploaded_documents")
+}
+
+model ChatMessage {
+  id              String   @id @default(uuid())
+  consultationId  String   @map("consultation_id")
+  senderId        String   @map("sender_id")
+  content         String
+  sentAt          DateTime @default(now()) @map("sent_at")
+
+  consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([consultationId])
+  @@map("chat_messages")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  title     String
+  body      String
+  type      NotificationType @default(SYSTEM)
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  @map("user_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  metadata  Json?
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

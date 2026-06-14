@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 199 89% 48%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 160 84% 39%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 199 95% 95%;
+    --accent-foreground: 199 89% 38%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 199 89% 48%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-size: 18px;
+  }
+}
+
+@layer components {
+  .medical-card {
+    @apply rounded-xl border bg-card p-6 shadow-sm;
+  }
+
+  .medical-btn {
+    @apply inline-flex h-12 min-h-[48px] items-center justify-center rounded-lg px-6 text-base font-medium transition-colors;
+  }
+
+  .medical-btn-primary {
+    @apply medical-btn bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .medical-btn-secondary {
+    @apply medical-btn bg-secondary text-secondary-foreground hover:bg-secondary/90;
+  }
+
+  .medical-input {
+    @apply flex h-12 w-full rounded-lg border border-input bg-background px-4 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+}
